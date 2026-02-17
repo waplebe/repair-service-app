@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ремонтная служба - Заявки</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .auth-section {
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #f9f9f9;
+            border-radius: 5px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #555;
+            font-weight: bold;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+
+        button {
+            background: #007bff;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-right: 10px;
+        }
+
+        button:hover {
+            background: #0056b3;
+        }
+
+        button.secondary {
+            background: #6c757d;
+        }
+
+        button.secondary:hover {
+            background: #545b62;
+        }
+
+        .user-info {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #e7f3ff;
+            border-radius: 5px;
+        }
+
+        .applications-list {
+            margin-top: 20px;
+        }
+
+        .application-card {
+            border: 1px solid #ddd;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 5px;
+            background: #fff;
+        }
+
+        .application-card h3 {
+            color: #007bff;
+            margin-bottom: 10px;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 3px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+
+        .status-new { background: #ffc107; color: #000; }
+        .status-assigned { background: #17a2b8; color: #fff; }
+        .status-in_progress { background: #007bff; color: #fff; }
+        .status-done { background: #28a745; color: #fff; }
+        .status-canceled { background: #dc3545; color: #fff; }
+
+        .filters {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f9f9f9;
+            border-radius: 5px;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .error {
+            color: #dc3545;
+            margin-top: 10px;
+        }
+
+        .success {
+            color: #28a745;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Ремонтная служба - Система заявок</h1>
+
+        <!-- Auth Section -->
+        <div id="authSection" class="auth-section">
+            <h2>Авторизация / Регистрация</h2>
+            <div class="form-group">
+                <label>Email:</label>
+                <input type="email" id="email" placeholder="email@example.com">
+            </div>
+            <div class="form-group">
+                <label>Пароль:</label>
+                <input type="password" id="password" placeholder="Пароль">
+            </div>
+            <div class="form-group">
+                <label>Роль (при регистрации):</label>
+                <select id="role">
+                    <option value="client">Клиент</option>
+                    <option value="master">Мастер</option>
+                </select>
+            </div>
+            <button onclick="login()">Войти</button>
+            <button onclick="register()" class="secondary">Зарегистрироваться</button>
+            <div id="authError" class="error"></div>
+        </div>
+
+        <!-- User Info -->
+        <div id="userInfo" class="user-info hidden">
+            <p><strong>Пользователь:</strong> <span id="userEmail"></span> (<span id="userRole"></span>)</p>
+            <button onclick="logout()" class="secondary">Выйти</button>
+        </div>
+
+        <!-- Client Section: Create Application -->
+        <div id="clientSection" class="hidden">
+            <h2>Создать заявку</h2>
+            <form id="applicationForm">
+                <div class="form-group">
+                    <label>Ваше имя:</label>
+                    <input type="text" id="clientName" required>
+                </div>
+                <div class="form-group">
+                    <label>Телефон:</label>
+                    <input type="tel" id="phone" required>
+                </div>
+                <div class="form-group">
+                    <label>Адрес:</label>
+                    <input type="text" id="address" required>
+                </div>
+                <div class="form-group">
+                    <label>Описание проблемы:</label>
+                    <textarea id="problemText" required></textarea>
+                </div>
+                <button type="submit">Создать заявку</button>
+                <div id="createError" class="error"></div>
+                <div id="createSuccess" class="success"></div>
+            </form>
+        </div>
+
+        <!-- Dispatcher/Master Section: Applications List -->
+        <div id="dispatcherSection" class="hidden">
+            <h2>Панель диспетчера</h2>
+            <div class="filters">
+                <label>Фильтр по статусу:</label>
+                <select id="statusFilter" onchange="loadApplications()">
+                    <option value="">Все</option>
+                    <option value="new">Новые</option>
+                    <option value="assigned">Назначенные</option>
+                    <option value="in_progress">В работе</option>
+                    <option value="done">Выполненные</option>
+                    <option value="canceled">Отмененные</option>
+                </select>
+            </div>
+            <div id="applicationsList" class="applications-list"></div>
+        </div>
+
+        <!-- Master Section: My Applications -->
+        <div id="masterSection" class="hidden">
+            <h2>Мои заявки</h2>
+            <div id="masterApplicationsList" class="applications-list"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:3000/api';
+        let currentUser = null;
+        let token = null;
+
+        // Auth functions
+        async function login() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const errorDiv = document.getElementById('authError');
+
+            try {
+                const response = await fetch(`${API_URL}/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    token = data.token;
+                    currentUser = data.user;
+                    localStorage.setItem('token', token);
+                    localStorage.setItem('user', JSON.stringify(currentUser));
+                    showUserInterface();
+                } else {
+                    errorDiv.textContent = data.error || 'Ошибка входа';
+                }
+            } catch (error) {
+                errorDiv.textContent = 'Ошибка соединения с сервером';
+            }
+        }
+
+        async function register() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const role = document.getElementById('role').value;
+            const errorDiv = document.getElementById('authError');
+
+            try {
+                const response = await fetch(`${API_URL}/register`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password, role })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    token = data.token;
+                    currentUser = data.user;
+                    localStorage.setItem('token', token);
+                    localStorage.setItem('user', JSON.stringify(currentUser));
+                    showUserInterface();
+                } else {
+                    errorDiv.textContent = data.error || 'Ошибка регистрации';
+                }
+            } catch (error) {
+                errorDiv.textContent = 'Ошибка соединения с сервером';
+            }
+        }
+
+        function logout() {
+            token = null;
+            currentUser = null;
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            document.getElementById('authSection').classList.remove('hidden');
+            document.getElementById('userInfo').classList.add('hidden');
+            document.getElementById('clientSection').classList.add('hidden');
+            document.getElementById('dispatcherSection').classList.add('hidden');
+            document.getElementById('masterSection').classList.add('hidden');
+        }
+
+        function showUserInterface() {
+            document.getElementById('authSection').classList.add('hidden');
+            document.getElementById('userInfo').classList.remove('hidden');
+            document.getElementById('userEmail').textContent = currentUser.email;
+            document.getElementById('userRole').textContent = currentUser.role === 'client' ? 'Клиент' : 'Мастер';
+
+            if (currentUser.role === 'client') {
+                document.getElementById('clientSection').classList.remove('hidden');
+                document.getElementById('dispatcherSection').classList.add('hidden');
+                document.getElementById('masterSection').classList.add('hidden');
+            } else {
+                document.getElementById('clientSection').classList.add('hidden');
+                document.getElementById('dispatcherSection').classList.remove('hidden');
+                document.getElementById('masterSection').classList.remove('hidden');
+                loadApplications();
+                loadMasterApplications();
+            }
+        }
+
+        // Application form
+        document.getElementById('applicationForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const errorDiv = document.getElementById('createError');
+            const successDiv = document.getElementById('createSuccess');
+
+            const application = {
+                clientName: document.getElementById('clientName').value,
+                phone: document.getElementById('phone').value,
+                address: document.getElementById('address').value,
+                problemText: document.getElementById('problemText').value
+            };
+
+            try {
+                const response = await fetch(`${API_URL}/applications`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify(application)
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    successDiv.textContent = 'Заявка успешно создана!';
+                    errorDiv.textContent = '';
+                    document.getElementById('applicationForm').reset();
+                } else {
+                    errorDiv.textContent = data.error || 'Ошибка создания заявки';
+                    successDiv.textContent = '';
+                }
+            } catch (error) {
+                errorDiv.textContent = 'Ошибка соединения с сервером';
+            }
+        });
+
+        // Load applications (Dispatcher)
+        async function loadApplications() {
+            const status = document.getElementById('statusFilter').value;
+            const listDiv = document.getElementById('applicationsList');
+
+            try {
+                const url = status ? `${API_URL}/applications?status=${status}` : `${API_URL}/applications`;
+                const response = await fetch(url, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                const applications = await response.json();
+                listDiv.innerHTML = '';
+
+                if (applications.length === 0) {
+                    listDiv.innerHTML = '<p>Заявок не найдено</p>';
+                    return;
+                }
+
+                // Get masters list
+                const mastersResponse = await fetch(`${API_URL}/masters`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const masters = await mastersResponse.json();
+
+                applications.forEach(app => {
+                    const card = document.createElement('div');
+                    card.className = 'application-card';
+                    card.innerHTML = `
+                        <h3>Заявка #${app.id} <span class="status status-${app.status}">${getStatusText(app.status)}</span></h3>
+                        <p><strong>Клиент:</strong> ${app.clientName}</p>
+                        <p><strong>Телефон:</strong> ${app.phone}</p>
+                        <p><strong>Адрес:</strong> ${app.address}</p>
+                        <p><strong>Проблема:</strong> ${app.problemText}</p>
+                        <p><strong>Создано:</strong> ${new Date(app.createdAt).toLocaleString('ru-RU')}</p>
+                        ${app.status === 'new' ? `
+                            <select id="masterSelect_${app.id}">
+                                <option value="">Выберите мастера</option>
+                                ${masters.map(m => `<option value="${m.id}">${m.email}</option>`).join('')}
+                            </select>
+                            <button onclick="assignMaster(${app.id})">Назначить мастера</button>
+                            <button onclick="cancelApplication(${app.id})" class="secondary">Отменить</button>
+                        ` : ''}
+                    `;
+                    listDiv.appendChild(card);
+                });
+            } catch (error) {
+                listDiv.innerHTML = '<p class="error">Ошибка загрузки заявок</p>';
+            }
+        }
+
+        async function assignMaster(appId) {
+            const masterId = document.getElementById(`masterSelect_${appId}`).value;
+            if (!masterId) {
+                alert('Выберите мастера');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/applications/${appId}/assign`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ masterId: parseInt(masterId) })
+                });
+
+                const data = await response.json();
+                if (response.ok) {
+                    loadApplications();
+                } else {
+                    alert(data.error || 'Ошибка назначения мастера');
+                }
+            } catch (error) {
+                alert('Ошибка соединения');
+            }
+        }
+
+        async function cancelApplication(appId) {
+            if (!confirm('Отменить заявку?')) return;
+
+            try {
+                const response = await fetch(`${API_URL}/applications/${appId}/cancel`, {
+                    method: 'PUT',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                const data = await response.json();
+                if (response.ok) {
+                    loadApplications();
+                } else {
+                    alert(data.error || 'Ошибка отмены заявки');
+                }
+            } catch (error) {
+                alert('Ошибка соединения');
+            }
+        }
+
+        // Master applications
+        async function loadMasterApplications() {
+            const listDiv = document.getElementById('masterApplicationsList');
+
+            try {
+                const response = await fetch(`${API_URL}/master/applications`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                const applications = await response.json();
+                listDiv.innerHTML = '';
+
+                if (applications.length === 0) {
+                    listDiv.innerHTML = '<p>У вас нет назначенных заявок</p>';
+                    return;
+                }
+
+                applications.forEach(app => {
+                    const card = document.createElement('div');
+                    card.className = 'application-card';
+                    card.innerHTML = `
+                        <h3>Заявка #${app.id} <span class="status status-${app.status}">${getStatusText(app.status)}</span></h3>
+                        <p><strong>Клиент:</strong> ${app.clientName}</p>
+                        <p><strong>Телефон:</strong> ${app.phone}</p>
+                        <p><strong>Адрес:</strong> ${app.address}</p>
+                        <p><strong>Проблема:</strong> ${app.problemText}</p>
+                        <p><strong>Создано:</strong> ${new Date(app.createdAt).toLocaleString('ru-RU')}</p>
+                        ${app.status === 'assigned' ? `
+                            <button onclick="takeToWork(${app.id})">Взять в работу</button>
+                        ` : ''}
+                        ${app.status === 'in_progress' ? `
+                            <button onclick="completeApplication(${app.id})">Завершить</button>
+                        ` : ''}
+                    `;
+                    listDiv.appendChild(card);
+                });
+            } catch (error) {
+                listDiv.innerHTML = '<p class="error">Ошибка загрузки заявок</p>';
+            }
+        }
+
+        async function takeToWork(appId) {
+            try {
+                const response = await fetch(`${API_URL}/applications/${appId}/take`, {
+                    method: 'PUT',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                const data = await response.json();
+                if (response.ok) {
+                    loadMasterApplications();
+                    loadApplications();
+                } else {
+                    alert(data.error || 'Ошибка. Возможно, заявка уже взята другим мастером.');
+                }
+            } catch (error) {
+                alert('Ошибка соединения');
+            }
+        }
+
+        async function completeApplication(appId) {
+            try {
+                const response = await fetch(`${API_URL}/applications/${appId}/complete`, {
+                    method: 'PUT',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                const data = await response.json();
+                if (response.ok) {
+                    loadMasterApplications();
+                    loadApplications();
+                } else {
+                    alert(data.error || 'Ошибка завершения заявки');
+                }
+            } catch (error) {
+                alert('Ошибка соединения');
+            }
+        }
+
+        function getStatusText(status) {
+            const statuses = {
+                'new': 'Новая',
+                'assigned': 'Назначена',
+                'in_progress': 'В работе',
+                'done': 'Выполнена',
+                'canceled': 'Отменена'
+            };
+            return statuses[status] || status;
+        }
+
+        // Check if user is already logged in
+        window.onload = () => {
+            token = localStorage.getItem('token');
+            const userStr = localStorage.getItem('user');
+            if (token && userStr) {
+                currentUser = JSON.parse(userStr);
+                showUserInterface();
+            }
+        };
+    </script>
+</body>
+</html>
